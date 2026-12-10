@@ -1,3 +1,13 @@
+import re
+
+_LANGUAGE_PREFIX_RE = re.compile(r"^[a-z]{2,3}:")
+
+
+def strip_language_prefix(value: str) -> str:
+    """Remove a leading taxonomy language prefix (e.g. 'xx:', 'en:') from a tag value."""
+    return _LANGUAGE_PREFIX_RE.sub("", value)
+
+
 def wrap_text(text, wrapper):
     """
     Utility function to wrap the given text in the given wrapper.
