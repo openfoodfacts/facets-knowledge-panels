@@ -41,9 +41,10 @@ def active_translation(lang=None):
         lang = DEFAULT_LANGUAGE
     # set current language
     token = _current_language.set(lang)
-    yield
-    # restore context
-    _current_language.reset(token)
+    try:
+        yield
+    finally:
+        _current_language.reset(token)
 
 
 def get_current_lang():
