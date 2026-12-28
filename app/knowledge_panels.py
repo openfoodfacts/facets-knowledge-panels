@@ -14,7 +14,7 @@ from .models import (
     singularize,
 )
 from .off import data_quality, last_edit, wikidata_helper
-from .utils import wrap_text
+from .utils import strip_language_prefix, wrap_text
 
 
 class KnowledgePanels:
@@ -59,7 +59,7 @@ class KnowledgePanels:
 
         # brand can be used as a filter, if we have more than one facet
         if facets.get("brand") and len(facets) > 1:
-            brand_value = facets.pop("brand")
+            brand_value = strip_language_prefix(facets.pop("brand"))
             query["brand"] = brand_value
             descriptions["brand"] = "and the {brand_name} brand"
             description_values["brand_name"] = wrap_text(brand_value, "single_quotes")
@@ -76,8 +76,9 @@ class KnowledgePanels:
             facet_query["type"] = k
             facet_description = k
             if v is not None:
-                facet_query["value_tag"] = v
-                value_description += wrap_text(v, "single_quotes")
+                tag_value = strip_language_prefix(v) if k == "brand" else v
+                facet_query["value_tag"] = tag_value
+                value_description += wrap_text(tag_value, "single_quotes")
             if value_description:
                 value_description += " "
             urls.add(

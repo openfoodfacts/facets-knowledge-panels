@@ -4,6 +4,7 @@ import pytest
 
 from app.i18n import active_translation
 from app.knowledge_panels import KnowledgePanels
+from app.utils import strip_language_prefix
 
 
 @pytest.fixture(autouse=True)
@@ -278,6 +279,100 @@ async def test_hunger_game_kp_with_all_tag_3():
                 {"element_type": "text", "text_element": {"html": html0}},
                 {"element_type": "text", "text_element": {"html": html1}},
                 {"element_type": "text", "text_element": {"html": html2}},
+            ],
+            "title_element": {"title": "Hunger games"},
+        }
+    }
+
+
+@pytest.mark.parametrize(
+    ("raw_value", "expected"),
+    [
+        ("xx:bellasan", "bellasan"),
+        ("en:lidl", "lidl"),
+        ("fil:brand-name", "brand-name"),
+        ("xx:foo:bar", "foo:bar"),
+        ("7:11", "7:11"),
+        ("nestle", "nestle"),
+    ],
+)
+def test_strip_language_prefix(raw_value, expected):
+    """Language prefixes should be stripped without affecting unprefixed values."""
+    assert strip_language_prefix(raw_value) == expected
+
+
+@pytest.mark.parametrize("facet_name", ["brand", "brands"])
+async def test_hunger_game_kp_brand_strips_language_prefix(facet_name):
+    """Brand facet links for Hunger Games must not include the taxonomy language prefix."""
+    html = (
+        "<ul><li><p><a href='https://hunger.openfoodfacts.org/"
+        "questions?type=brand&value_tag=bellasan'>"
+        "<em>Answer robotoff questions about the 'bellasan' brand</em></a></p></li></ul>"
+    )
+    result = await KnowledgePanels(facet=facet_name, value="xx:bellasan").hunger_game_kp()
+    assert result == {
+        "HungerGames": {
+            "elements": [{"element_type": "text", "text_element": {"html": html}}],
+            "title_element": {"title": "Hunger games"},
+        }
+    }
+
+
+async def test_hunger_game_kp_brand_filter_strips_language_prefix():
+    """Secondary brand filter should strip its prefix while keeping category prefix intact."""
+    html0 = (
+        "<ul><li><p><a href='https://hunger.openfoodfacts.org/"
+        "questions?country=en%3Afrance&brand=lidl'>"
+        "<em>Answer robotoff questions about the 'lidl' brand for the country - France"
+        "</em></a></p></li></ul>"
+    )
+    html1 = (
+        "<ul><li><p><a href='https://hunger.openfoodfacts.org/"
+        "questions?country=en%3Afrance&brand=lidl&type=category&value_tag=en%3Abeers'>"
+        "<em>Answer robotoff questions about the 'en:beers' category "
+        "and the 'lidl' brand for the country - France</em></a></p></li></ul>"  # noqa: E501
+    )
+    result = await KnowledgePanels(
+        facet="category",
+        value="en:beers",
+        sec_facet="brand",
+        sec_value="xx:lidl",
+        country="france",
+    ).hunger_game_kp()
+    assert result == {
+        "HungerGames": {
+            "elements": [
+                {"element_type": "text", "text_element": {"html": html0}},
+                {"element_type": "text", "text_element": {"html": html1}},
+            ],
+            "title_element": {"title": "Hunger games"},
+        }
+    }
+
+
+async def test_hunger_game_kp_country_facet_and_prefixed_brand():
+    """Country facet + prefixed brand should yield country-only and prefixless brand links."""
+    html0 = (
+        "<ul><li><p><a href='https://hunger.openfoodfacts.org/questions?country=en%3Afrance'>"
+        "<em>Answer robotoff questions for the country - France</em></a></p></li></ul>"
+    )
+    html1 = (
+        "<ul><li><p><a href='https://hunger.openfoodfacts.org/"
+        "questions?country=en%3Afrance&type=brand&value_tag=bellasan'>"
+        "<em>Answer robotoff questions about the 'bellasan' brand "
+        "for the country - France</em></a></p></li></ul>"
+    )
+    result = await KnowledgePanels(
+        facet="country",
+        value="en:france",
+        sec_facet="brand",
+        sec_value="xx:bellasan",
+    ).hunger_game_kp()
+    assert result == {
+        "HungerGames": {
+            "elements": [
+                {"element_type": "text", "text_element": {"html": html0}},
+                {"element_type": "text", "text_element": {"html": html1}},
             ],
             "title_element": {"title": "Hunger games"},
         }
