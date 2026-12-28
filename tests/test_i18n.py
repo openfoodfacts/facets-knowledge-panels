@@ -1,4 +1,6 @@
-from app.i18n import active_translation
+import pytest
+
+from app.i18n import active_translation, get_current_lang
 from app.i18n import translate as _
 
 # note we rely on existing translations as it should not change so much over time.
@@ -36,3 +38,12 @@ def test_active_translation_nesting():
                 assert _(EN_MSG) == FR_MSG
             assert _(EN_MSG) == EN_MSG
         assert _(EN_MSG) == FR_MSG
+
+
+def test_active_translation_restores_language_after_exception():
+    with active_translation(lang="en"):
+        with pytest.raises(ValueError, match="test error"):
+            with active_translation(lang="fr"):
+                raise ValueError("test error")
+
+        assert get_current_lang() == "en"
