@@ -1,10 +1,11 @@
 from enum import Enum
-from typing import Optional, TypedDict
+from typing import Optional
 
 import inflect
 import pycountry
 from fastapi import Query
 from pydantic import BaseModel, Field
+from typing_extensions import TypedDict
 
 
 class PanelName(str, Enum):
