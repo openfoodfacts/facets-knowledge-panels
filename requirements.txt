@@ -3,13 +3,15 @@ async-lru==2.0.4 # async lru_cache https://github.com/aio-libs/async-lru
 asyncer==0.0.1
 fastapi==0.109.1
 jinja2==3.1.6
-fastapi_utils==0.2.1
+fastapi_utils==0.8.0
+typing-inspect==0.9.0
 inflect==7.0.0
 pycountry==22.3.5
 PyYAML==6.0.1
 uvicorn[standard]==0.23.2
 Wikidata==0.7.0
-openfoodfacts==0.1.5
+openfoodfacts==5.4.1
+pydantic-settings==2.16.4
 
 # metrics
 prometheus-fastapi-instrumentator==6.1.0

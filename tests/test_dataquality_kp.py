@@ -2,9 +2,11 @@
 
 import aiohttp
 import pytest
+from openfoodfacts.types import Environment, Facet
 
 from app.i18n import active_translation
 from app.knowledge_panels import KnowledgePanels
+from app.off import fetch_quality
 
 from .test_utils import mock_async_get_factory, tidy_html
 
@@ -16,9 +18,18 @@ def auto_activate_lang():
         yield
 
 
-async def test_data_quality_kp_with_world(monkeypatch):
+async def test_world_staging_uses_net(mocker):
+    api = mocker.patch("app.off.openfoodfacts.API")
+    get = api.return_value.facet.get
+    get.return_value = {"count": 0, "tags": []}
+    result = await fetch_quality("https://world.openfoodfacts.net/facets")
+    api.assert_called_once_with(user_agent="Facets-Knowledge-Panels", environment=Environment.net)
+    get.assert_called_once_with(Facet.data_quality_error)
+    assert result == get.return_value
+
+
+async def test_data_quality_kp_with_world(mocker):
     """test_data_quality_kp_with_world"""
-    expected_url = "https://world.openfoodfacts.org/facets/data-quality-errors.json"
     base_url = "https://world.openfoodfacts.org/facets/data-quality-errors"
     json_content = {
         "count": 129,
@@ -49,12 +60,12 @@ async def test_data_quality_kp_with_world(monkeypatch):
         ],
     }
 
-    monkeypatch.setattr(
-        aiohttp.ClientSession,
-        "get",
-        mock_async_get_factory(expected_url, json_content=json_content),
-    )
+    api = mocker.patch("app.off.openfoodfacts.API")
+    get = api.return_value.facet.get
+    get.return_value = json_content
     result = await KnowledgePanels(facet="world").data_quality_kp()
+    api.assert_called_once_with(user_agent="Facets-Knowledge-Panels", environment=Environment.org)
+    get.assert_called_once_with(Facet.data_quality_error)
     first_element = result["Quality"]["elements"][0]
     first_element["text_element"]["html"] = tidy_html(first_element["text_element"]["html"])
     expected_text = """

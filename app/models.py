@@ -1,10 +1,11 @@
 from enum import Enum
-from typing import Optional, TypedDict
+from typing import Optional
 
 import inflect
 import pycountry
 from fastapi import Query
 from pydantic import BaseModel, Field
+from typing_extensions import TypedDict
 
 
 class PanelName(str, Enum):
@@ -182,10 +183,12 @@ class BaseTextElement(BaseModel):
         description="Text to display in HTML format",
     )
     source_text: Optional[str] = Field(
+        default=None,
         description="name of the source",
     )
 
     source_url: Optional[str] = Field(
+        default=None,
         description="Link to the source",
     )
 
