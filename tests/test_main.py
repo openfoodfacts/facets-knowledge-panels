@@ -42,18 +42,15 @@ def test_knowledge_panel_crawl_bot(client):
     assert response.json() == {"knowledge_panels": {}}
 
 
-def test_knowledge_panel_no_value(client, monkeypatch):
-    # we do an approximate patching, data is clearly not right, it's just to get some
+def test_knowledge_panel_no_value(client, monkeypatch, mocker):
     base_url = "https://world.openfoodfacts.org"
+    api = mocker.patch("app.off.openfoodfacts.API")
+    api.return_value.facet.get.return_value = data_quality_sample(base_url)
     monkeypatch.setattr(
         aiohttp.ClientSession,
         "get",
         multi_mock_async_get_factory(
             {
-                f"{base_url}/facets/data-quality-errors.json": {
-                    "expected_kwargs": None,
-                    "json_content": data_quality_sample(base_url),
-                },
                 f"{base_url}/api/v2/search": {
                     "expected_kwargs": None,
                     "json_content": last_edits_sample(base_url),

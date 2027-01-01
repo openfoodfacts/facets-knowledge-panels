@@ -2,8 +2,10 @@ from collections import namedtuple
 from urllib.parse import urljoin
 
 import aiohttp
+import openfoodfacts
 from async_lru import alru_cache
 from asyncer import asyncify
+from openfoodfacts.types import Environment, Facet
 
 from .config import settings
 from .i18n import DEFAULT_LANGUAGE, get_current_lang
@@ -16,8 +18,19 @@ from .wikidata_utils import get_wikidata_entity, image_thumbnail, wikidata_props
 header = {"User-Agent": "Facets-Knowledge-Panels"}
 
 
+def fetch_world_quality(environment):
+    api = openfoodfacts.API(user_agent=header["User-Agent"], environment=environment)
+    return api.facet.get(Facet.data_quality_error)
+
+
 async def fetch_quality(source_url):
     """Function to fetch data-quality"""
+    if source_url == "https://world.openfoodfacts.org/facets":
+        return await asyncify(fetch_world_quality)(Environment.org)
+    if source_url == "https://world.openfoodfacts.net/facets":
+        return await asyncify(fetch_world_quality)(Environment.net)
+
+    # Preserve localized hosts, custom authentication and nested facet paths.
     async with aiohttp.ClientSession(headers=header) as session:
         quality_url = f"{source_url}/data-quality-errors.json"
         async with session.get(quality_url) as resp:

@@ -1,6 +1,6 @@
 from functools import lru_cache
 
-from pydantic import BaseSettings
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
@@ -12,8 +12,7 @@ class Settings(BaseSettings):
     INAO: str
     OPENSTREETMAP: str
 
-    class Config:
-        env_prefix = "FACETS_"
+    model_config = SettingsConfigDict(env_prefix="FACETS_")
 
 
 @lru_cache()

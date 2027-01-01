@@ -182,10 +182,12 @@ class BaseTextElement(BaseModel):
         description="Text to display in HTML format",
     )
     source_text: Optional[str] = Field(
+        default=None,
         description="name of the source",
     )
 
     source_url: Optional[str] = Field(
+        default=None,
         description="Link to the source",
     )
 
