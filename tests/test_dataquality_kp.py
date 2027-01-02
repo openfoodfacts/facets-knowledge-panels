@@ -475,3 +475,31 @@ async def test_quality_cache_separates_source_urls(quality_get):
         f"{world}/facets/data-quality-errors.json",
         f"{country}/facets/data-quality-errors.json",
     ]
+
+
+@pytest.mark.parametrize(
+    "invalid_payload",
+    [
+        {"error": "Service unavailable"},
+        {"count": 0},
+        {"tags": []},
+        None,
+    ],
+)
+async def test_invalid_quality_response_is_not_cached(quality_get, invalid_payload):
+    url = "https://world.openfoodfacts.org"
+    valid_payload = {"count": 0, "tags": []}
+
+    response = quality_get.return_value.__aenter__.return_value
+    response.json.side_effect = [invalid_payload, valid_payload]
+    response.status = 503
+
+    with pytest.raises(ValueError, match="Invalid data-quality response: HTTP 503"):
+        await off.data_quality(url, "facets")
+
+    response.status = 200
+    result = await off.data_quality(url, "facets")
+    cached_result = await off.data_quality(url, "facets")
+
+    assert result == cached_result
+    assert quality_get.call_count == 2

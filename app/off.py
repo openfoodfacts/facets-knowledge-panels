@@ -21,7 +21,10 @@ async def fetch_quality(source_url):
     async with aiohttp.ClientSession(headers=header) as session:
         quality_url = f"{source_url}/data-quality-errors.json"
         async with session.get(quality_url) as resp:
-            return await resp.json()
+            data = await resp.json()
+            if not isinstance(data, dict) or not {"count", "tags"} <= data.keys():
+                raise ValueError(f"Invalid data-quality response: HTTP {resp.status}")
+            return data
 
 
 # cached version of fetch_quality for slow requests
