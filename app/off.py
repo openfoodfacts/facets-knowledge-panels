@@ -50,7 +50,10 @@ async def data_quality(url, path):
     """
     source_url = urljoin(url, path)
 
-    data = await global_quality(source_url) if path == "" else await fetch_quality(source_url)
+    if path in ("", "facets"):
+        data = await global_quality(source_url)
+    else:
+        data = await fetch_quality(source_url)
     total_issues = data["count"]
     tags = data["tags"]
     html = []
