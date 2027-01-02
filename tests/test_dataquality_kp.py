@@ -3,6 +3,7 @@
 import aiohttp
 import pytest
 
+from app import off
 from app.i18n import active_translation
 from app.knowledge_panels import KnowledgePanels
 
@@ -410,3 +411,95 @@ async def test_data_quality_kp_with_all_tags(monkeypatch):
             },
         }
     }
+
+
+@pytest.fixture(autouse=True)
+def clear_quality_cache():
+    off.global_quality.cache_clear()
+    yield
+    off.global_quality.cache_clear()
+
+
+@pytest.fixture
+def quality_get(mocker):
+    get = mocker.patch.object(aiohttp.ClientSession, "get")
+    get.return_value.__aenter__.return_value.json.return_value = {
+        "count": 0,
+        "tags": [],
+    }
+    return get
+
+
+async def test_unfiltered_quality_cache(quality_get):
+    for _ in range(3):
+        result = await KnowledgePanels(facet="category").data_quality_kp()
+        assert result is not None
+        assert "Quality" in result
+
+    quality_get.assert_called_once_with(
+        "https://world.openfoodfacts.org/facets/data-quality-errors.json"
+    )
+
+
+async def test_quality_cache_invalidation(quality_get):
+    url = "https://world.openfoodfacts.org"
+
+    await off.data_quality(url, "facets")
+    await off.data_quality(url, "facets")
+    assert quality_get.call_count == 1
+
+    await off.global_quality_refresh()
+
+    await off.data_quality(url, "facets")
+    assert quality_get.call_count == 2
+
+
+async def test_filtered_quality_requests_remain_uncached(quality_get):
+    url = "https://world.openfoodfacts.org"
+
+    for _ in range(3):
+        await off.data_quality(url, "facets/brands/lidl")
+
+    assert quality_get.call_count == 3
+
+
+async def test_quality_cache_separates_source_urls(quality_get):
+    world = "https://world.openfoodfacts.org"
+    country = "https://fr-en.openfoodfacts.org"
+
+    for url in (world, country, world, country):
+        await off.data_quality(url, "facets")
+
+    assert quality_get.call_count == 2
+    assert [call.args[0] for call in quality_get.call_args_list] == [
+        f"{world}/facets/data-quality-errors.json",
+        f"{country}/facets/data-quality-errors.json",
+    ]
+
+
+@pytest.mark.parametrize(
+    "invalid_payload",
+    [
+        {"error": "Service unavailable"},
+        {"count": 0},
+        {"tags": []},
+        None,
+    ],
+)
+async def test_invalid_quality_response_is_not_cached(quality_get, invalid_payload):
+    url = "https://world.openfoodfacts.org"
+    valid_payload = {"count": 0, "tags": []}
+
+    response = quality_get.return_value.__aenter__.return_value
+    response.json.side_effect = [invalid_payload, valid_payload]
+    response.status = 503
+
+    with pytest.raises(ValueError, match="Invalid data-quality response: HTTP 503"):
+        await off.data_quality(url, "facets")
+
+    response.status = 200
+    result = await off.data_quality(url, "facets")
+    cached_result = await off.data_quality(url, "facets")
+
+    assert result == cached_result
+    assert quality_get.call_count == 2

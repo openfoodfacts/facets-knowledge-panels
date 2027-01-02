@@ -21,7 +21,10 @@ async def fetch_quality(source_url):
     async with aiohttp.ClientSession(headers=header) as session:
         quality_url = f"{source_url}/data-quality-errors.json"
         async with session.get(quality_url) as resp:
-            return await resp.json()
+            data = await resp.json()
+            if not isinstance(data, dict) or not {"count", "tags"} <= data.keys():
+                raise ValueError(f"Invalid data-quality response: HTTP {resp.status}")
+            return data
 
 
 # cached version of fetch_quality for slow requests
@@ -50,7 +53,10 @@ async def data_quality(url, path):
     """
     source_url = urljoin(url, path)
 
-    data = await global_quality(source_url) if path == "" else await fetch_quality(source_url)
+    if path in ("", "facets"):
+        data = await global_quality(source_url)
+    else:
+        data = await fetch_quality(source_url)
     total_issues = data["count"]
     tags = data["tags"]
     html = []
